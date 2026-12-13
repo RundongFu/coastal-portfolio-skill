@@ -1,0 +1,4 @@
+interface:
+  display_name: "四季海岸个人网页"
+  short_description: "生成和定制带四季天气、音乐律动、弧形画廊与友链的个人主页"
+  default_prompt: "用 $coastal-portfolio 在新目录生成四季海岸个人主页，构建并验证静态网页。"

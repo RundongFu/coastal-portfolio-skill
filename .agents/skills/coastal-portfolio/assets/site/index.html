@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="四季海岸 · 看海面光影，听风与潮汐，探索季节与色彩。">
+  <title>海岸 · 个人主页</title>
+  <link rel="icon" href="assets/sail.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/projects.css">
+  <link rel="stylesheet" href="assets/hobbies.css">
+  <script defer src="assets/vue.global.prod.js"></script>
+  <script defer src="assets/spectrum.js"></script>
+  <script defer src="assets/profile-bay.js"></script>
+  <script defer src="assets/rhythm.js"></script>
+  <script defer src="assets/rain-sound.js"></script>
+  <script defer src="assets/weather.js"></script>
+  <script defer src="assets/starry.js"></script>
+  <script defer src="assets/circular-gallery.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<template id="ink-heading">
+  <span v-if="letters.length" ref="element" class="ink-heading">
+    <span class="ink-label">{{label}}</span>
+    <svg aria-hidden="true" :view-box.camel="'0 0 '+(letters.length*108+8)+' 118'" :style="{width:(letters.length*1.08+.08)+'em'}">
+      <g v-for="(paths,i) in groups" :key="i" :transform="'translate('+(14+108*i)+' '+(i%2?5:3)+') skewX(-8)'">
+        <path v-for="(path,j) in paths" :key="j" pathLength="1" :d="path.d" :stroke-width="path.width" :style="path.style"/>
+      </g>
+    </svg>
+  </span>
+  <span v-else>{{label}}</span>
+</template>
+<template id="ink-signature">
+  <svg class="signature" :view-box.camel="part==='zh' ? '0 0 210 112' : part==='en' ? '205 0 285 112' : '0 0 500 112'" aria-hidden="true" fill="currentColor">
+    <g class="coast-mark"><text v-if="part!=='en'" x="5" y="91" font-size="98" font-family="STKaiti,KaiTi,serif">海岸</text>
+    <text v-if="part!=='zh'" x="218" y="89" font-size="101" font-family="Georgia,serif" font-style="italic">Coast</text></g>
+    <path v-if="!part" d="M205 105 Q312 91 470 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3" pathLength="1" style="--start:1s;--time:.6s"/>
+  </svg>
+</template>
+<template id="circular-gallery">
+  <div class="gallery" role="region" aria-label="个人项目画廊" aria-roledescription="轮播图" @keydown="keyMove">
+    <div ref="track" class="gallery-track" @pointerdown="start" @pointermove="move" @pointerup="end"
+         @pointercancel="end" @lostpointercapture="end" @wheel="wheel" @dragstart.prevent>
+      <button v-for="(item, i) in items" :key="item.title" type="button" class="gallery-card"
+              :tabindex="i === active ? 0 : -1" :aria-label="(item.preview ? '预览图片：' : '查看项目：') + item.title"
+              aria-haspopup="dialog" @click="open($event, i)">
+        <span class="gallery-print">
+          <img :src="item.cover" draggable="false" alt="">
+          <span v-if="item.preview" class="gallery-soon">敬请期待</span>
+        </span>
+        <span class="gallery-title">{{item.title}}</span>
+      </button>
+    </div>
+    <div class="gallery-nav">
+      <button type="button" aria-label="上一张" @click="step(-1)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+      <span aria-live="polite" aria-atomic="true"><b>{{String(active+1).padStart(2,'0')}}</b> / {{String(items.length).padStart(2,'0')}}</span>
+      <button type="button" aria-label="下一张" @click="step(1)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    </div>
+  </div>
+</template>
+<div id="mount" v-cloak>
+<div id="app" :class="{night, sweeping:beam}" :data-view="weather.current.view" :data-section="activeSection">
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="outward" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.9Q6 2 8.5 3.5L20 10.6q2 1.4 0 2.8L8.5 20.5Q6 22 6 19.1Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.2" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10m4.5-8v6"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="bird" viewBox="0 0 60 18"><path fill="currentColor" stroke="none" d="M0 1Q17 -1 28 11Q41 0 60 3Q40 6 28 17Q16 6 0 1"/></symbol>
+  </svg>
+  <section tabindex="-1" id="home" ref="opening" class="opening" aria-label="个人主页开场">
+    <div ref="stage" class="opening-stage">
+      <div class="landscape">
+        <div v-for="layer in weather.layers" :key="layer.id" class="coast-layer"
+             :class="{'coast-enter':layer.id!==weather.layers[0].id}" :aria-hidden="layer.id!==weather.current.id"
+             @animationend.self="weather.settle(layer.id)">
+          <picture><source media="(max-aspect-ratio: 1/1)" :srcset="layer.art.portrait"><img class="coast" :src="layer.art.day" :alt="weather.names[layer.view]+' · '+(night?'灯塔映亮夜晚的海面':'海岬上的红白灯塔')" fetchpriority="high" draggable="false"></picture>
+          <picture class="night-art" aria-hidden="true"><source media="(max-aspect-ratio: 1/1)" :srcset="layer.art.darkPortrait"><img class="coast" :src="layer.art.night" alt="" draggable="false"></picture>
+          <coast-air :layer="layer" :night="night" :reactive-art="reactiveArt"></coast-air>
+        </div>
+        <starry-sky :active="starry"></starry-sky>
+        <div class="beacon" :class="{still:!reactiveArt}" aria-hidden="true"><i></i></div>
+        <div v-if="beam" class="lens-pass" aria-hidden="true" @animationend.self="beam=false"><i></i><b></b></div>
+        <svg v-for="n in 5" :class="'bird bird'+n" aria-hidden="true"><use href="#bird"/></svg>
+        <canvas ref="scene" aria-hidden="true"></canvas>
+      </div>
+      <a class="opening-trigger" href="#profile" @click.prevent="playOpening" aria-label="播放开场并进入主页"></a>
+      <header class="bar">
+        <a class="logo" href="#home" @click.prevent="jump('home')"><img src="assets/sail.svg" alt="">海岸</a>
+        <div ref="weatherBox" class="weather" @keydown.esc.stop="weather.escape">
+          <button class="forecast" type="button" :aria-expanded="weather.open" aria-controls="forecast-panel" title="今日上海天气与背景预览" @click="weather.open=!weather.open">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="weather-icon">
+              <g v-if="weather.data?.icon==='sun'"><circle cx="12" cy="12" r="5" fill="#ffcf52"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></g>
+              <path v-else-if="weather.data?.icon==='snow'" d="M12 1v22M2 6l20 12M2 18 22 6M9 3l3 3 3-3M9 21l3-3 3 3M2 10l4-1.5L5 4m14 16-1-4.5 4-1.5M5 20l1-4.5L2 14m20-4-4-1.5L19 4"/>
+              <path v-else-if="weather.data?.icon==='wind'" d="M2 8h11a3 3 0 1 0-3-3M4 12h15a2.5 2.5 0 1 0-2-4M2 16h11a3 3 0 1 1-3 3"/>
+              <g v-else><path d="M6 16a4.6 4.6 0 0 1 0-9 6 6 0 0 1 11.6 1.3A4 4 0 1 1 18 16Z" fill="#ffffff66"/><path v-if="weather.data?.icon==='storm'" d="M13 12l-4 6h5l-3 5" stroke="#f7b62b"/><path v-if="weather.data?.icon==='rain'" d="M8 19l-1 2m6-2-1 3m6-3-1 2"/><path v-if="weather.data?.icon==='fog'" d="M3 19h12m-8 3h12"/></g>
+            </svg>
+            <strong>上海</strong>
+            <template v-if="weather.data"><span>{{weather.data.temp}}°C</span><span>{{weather.data.text}}</span><span class="range">{{weather.data.lo}}° / {{weather.data.hi}}°</span><small v-if="weather.failed">缓存</small></template>
+            <span v-else>{{weather.failed?'天气暂不可用':'获取天气中'}}</span>
+            <svg viewBox="0 0 20 20" class="weather-chevron" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+          </button>
+          <transition name="popover">
+          <section v-if="weather.open" id="forecast-panel" aria-label="上海天气与背景">
+            <div class="weather-line"><strong>今日上海</strong><button type="button" :disabled="weather.pending" @click="weather.refresh(true)">{{weather.pending?'更新中…':'刷新天气'}}</button></div>
+            <p v-if="weather.data">{{weather.data.text}} {{weather.data.temp}}°C · 最低 {{weather.data.lo}}° / 最高 {{weather.data.hi}}°</p>
+            <p v-else>{{weather.failed?'暂时无法获取天气，请稍后重试。':'正在获取天气…'}}</p>
+            <div class="wind-reading" v-if="weather.data?.wind!=null">风速 {{Math.round(weather.data.wind)}} 公里/小时</div>
+            <div class="weather-line weather-credit"><span>{{weather.data?(weather.failed?'缓存于 ':'数据时间 ')+weather.data.time+' · 北京时间':'每 15 分钟更新'}}</span><a href="https://open-meteo.com/" rel="noopener noreferrer" target="_blank">Open-Meteo ↗</a></div>
+            <div class="weather-line scenery-label"><strong>海岸背景</strong><span>{{starry?'星月夜':weather.selection==='auto'?'跟随季节与天气':'预览中 · 天气不变'}}</span></div>
+            <div class="views"><button v-for="(name,id) in weather.names" :key="id" type="button" :aria-pressed="weather.selection===id" @click="weather.selection=id;weather.open=!!(id==='rain'||id==='storm')">{{name}}</button></div>
+            <label class="rain-volume"><svg aria-hidden="true"><use :href="weather.rainVolume?'#sound':'#silent'"/></svg>雨声
+              <input aria-label="雨声音量" type="range" min="0" max="100" v-model.number="weather.rainVolume" :aria-valuetext="weather.rainVolume+'%'">
+              <span>{{weather.rainVolume}}%</span>
+            </label>
+          </section>
+          </transition>
+        </div>
+        <nav v-glass-nav class="glass-nav" aria-label="页面导航">
+          <svg class="defs" aria-hidden="true" focusable="false">
+            <filter id="nav-glass" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+              <feImage x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="lens"/>
+              <feDisplacementMap in="SourceGraphic" in2="lens" scale="-180" xChannelSelector="R" yChannelSelector="G"/>
+              <feGaussianBlur stdDeviation="0.5"/>
+            </filter>
+          </svg>
+          <span class="nav-glint" aria-hidden="true"></span>
+          <a class="current" aria-current="page" href="#home" @click.prevent="jump('home')">首页</a>
+          <a href="#profile" @click.prevent="jump('profile')">关于我</a>
+          <a href="#projects" @click.prevent="jump('projects')">个人项目</a>
+          <a href="#hobbies" @click.prevent="jump('hobbies')">个人爱好</a>
+          <a href="#family" @click.prevent="jump('family')">友链</a>
+          <a href="#contact" @click.prevent="jump('contact')">联系我</a>
+        </nav>
+      </header>
+      <div class="hero">
+        <p class="hello">你好，我是</p>
+        <h1 class="hero-name"><span>海岸 Coast</span>
+          <ink-signature :key="signatureKey"></ink-signature><svg class="sun moon" viewBox="0 0 100 96" aria-hidden="true"><path fill="currentColor" stroke="none" d="M63 3Q65 41 96 46Q64 51 60 88Q58 53 26 47Q58 41 63 3M14 1Q15 17 28 18Q16 21 14 36Q12 21 1 19Q13 17 14 1"/></svg><svg class="sun" viewBox="0 0 100 96" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"><path d="M69 43C73 68 30 77 29 48C27 24 64 19 69 43ZM48 13l-2-11M23 21 14 13M12 43 2 42M18 68 7 75M40 80l-3 12M66 78l6 11M82 58l12 4M83 34l12-4M69 17l6-11"/></g></svg></h1>
+        <p class="major">四季来信<span></span><transition name="caption" mode="out-in"><em :key="weather.caption" :class="{'starry-caption':starry}">{{weather.caption}}</em></transition></p>
+        <a class="enter" href="#profile" @click.prevent="playOpening">进入主页<svg><use href="#down"/></svg></a>
+      </div>
+      <a class="skip" href="#profile" @click.prevent="jump('profile')">跳过开场 <span>↘</span></a>
+      <button class="motion" type="button" @click="reactiveArt=!reactiveArt" :aria-pressed="reactiveArt"><svg><use href="#wave"/></svg>画面律动<i></i></button>
+    </div>
+  </section>
+  <main>
+  <section id="profile" tabindex="-1">
+    <div class="bay" aria-hidden="true">
+      <canvas></canvas><canvas class="bay-night"></canvas><i></i>
+    </div>
+    <div class="paper">
+      <div class="about" id="about">
+        <div class="portrait"><img src="assets/sail.svg" alt="海岸的头像"><canvas ref="halo" aria-hidden="true"></canvas></div>
+        <div class="intro">
+          <h2 ref="profileName" class="profile-name" tabindex="0" aria-label="海岸 Coast"
+              @pointerenter="revealName" @pointermove="revealName" @pointerdown="revealName"
+              @pointerleave="hideName" @pointercancel="hideName" @pointerup="hideName">
+            <span class="name-zh" aria-hidden="true"><ink-signature part="zh"></ink-signature></span>
+            <span class="name-en" aria-hidden="true" lang="en"><ink-signature part="en"></ink-signature></span>
+          </h2>
+          <p>海岸边有一座白色灯塔。白天，帆影穿过浅蓝色的海湾；入夜，灯光从远处扫来，照亮岸边的草木。</p>
+          <p>试着切换季节，看看同一片海在不同光线下的颜色。打开音乐，{{night?'萤火会跟随旋律一明一暗。':'海面上的碎光会随着节拍闪烁。'}}</p>
+          <p>再往下走，还有五幅小小的风景。</p>
+          <button class="listen" data-play @click="toggle"><transition name="flip" mode="out-in"><svg :key="playing"><use :href="playing?'#pause':'#play'"/></svg></transition><transition name="swap" mode="out-in"><span :key="playing">{{playing?'暂停音乐':'一起听歌'}}</span></transition></button>
+        </div>
+      </div>
+      <section id="contact"><h2><ink-heading label="联系我"></ink-heading></h2><dl><div v-for="item in contacts" :key="item.label"><dt>{{item.label}}</dt><dd><a v-if="item.email && item.value" :href="'mailto:'+item.value">{{item.value}}</a><template v-else-if="item.qq && item.value"><button class="qq-copy" aria-label="复制 QQ 号" @click="copyQQ(item.value)"><span id="qq-number">{{item.value}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></svg></button><small role="status">{{copyStatus}}</small></template><span v-else>{{item.value || '待填写'}}</span></dd></div></dl></section>
+      <div class="profile-footer">
+        <div class="profile-links">
+        <a class="family-entry" href="#projects" @click.prevent="jump('projects')"><svg aria-hidden="true"><use href="#down"/></svg>浏览个人项目</a>
+        <a href="#home" @click.prevent="jump('home')" class="back"><svg><use href="#down"/></svg>回到海边</a>
+        </div>
+        <p v-if="uptime" class="site-uptime" role="timer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+          本站已运行 <span>{{ uptime }}</span>
+        </p>
+      </div>
+    </div>
+  </section>
+  <section id="projects" ref="projectsSection" tabindex="-1" aria-labelledby="projects-title" :class="{'projects-still':!reactiveArt}">
+    <div class="folio-sky" aria-hidden="true"></div>
+    <div class="folio-top">
+      <a href="#profile" @click.prevent="jump('profile')"><svg><use href="#down"/></svg>返回个人介绍</a>
+      <a href="#hobbies" @click.prevent="jump('hobbies')">浏览爱好 <svg><use href="#down"/></svg></a>
+    </div>
+    <div class="folio-content">
+      <div class="folio-head">
+        <h2 id="projects-title"><ink-heading label="个人项目"></ink-heading><svg viewBox="0 0 220 18" aria-hidden="true"><path d="M4 14Q90 -3 215 8Q114 5 69 15"/></svg></h2>
+        <svg class="folio-flight" viewBox="0 0 320 96" aria-hidden="true">
+          <path d="M3 81C103 97 176 20 127 25C77 31 127 130 249 42" stroke-dasharray="4 7"/>
+          <g stroke-width="1.4"><path fill="#fffdf1" d="M227 25L310 6 269 69 256 43Z"/><path fill="#92cdea" d="M256 43L310 6 262 51 251 63Z"/><path fill="#487ba8" d="M251 63L262 51 265 57Z"/></g>
+        </svg>
+      </div>
+      <circular-gallery :items="projects" @open="showProject"></circular-gallery>
+      <a class="folio-next" href="#hobbies" @click.prevent="jump('hobbies')">看看我的爱好<svg><use href="#down"/></svg></a>
+    </div>
+    <dialog ref="projectDialog" class="project-dialog" aria-labelledby="work-title" @click.self="projectDialog.close()">
+      <div v-if="selectedProject" :class="{'folio-preview': selectedProject.preview}">
+        <button class="folio-close" aria-label="关闭预览" autofocus @click="projectDialog.close()"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+        <img :src="selectedProject.cover" :alt="selectedProject.title">
+        <div class="folio-detail">
+          <div v-if="!selectedProject.preview" class="folio-meta">{{selectedProject.type}}<i></i>{{selectedProject.tech}}</div>
+          <h3 id="work-title">{{selectedProject.title}}</h3>
+          <p v-for="line in selectedProject.notes" :key="line">{{line}}</p>
+          <div v-if="selectedProject.home || selectedProject.url" class="folio-actions">
+            <a v-if="selectedProject.home" href="#home" @click.prevent="projectDialog.close();jump('home')">体验主页</a>
+            <a v-if="selectedProject.url" :href="selectedProject.url" target="_blank" rel="noopener noreferrer">查看源码<svg><use href="#outward"/></svg></a>
+          </div>
+        </div>
+      </div>
+    </dialog>
+  </section>
+  <section id="hobbies" ref="hobbiesSection" tabindex="-1" aria-labelledby="hobby-title" :class="{'hobby-still':!reactiveArt}">
+    <div class="hobby-horizon" aria-hidden="true"></div>
+    <div class="folio-top">
+      <a href="#projects" @click.prevent="jump('projects')"><svg><use href="#down"/></svg>返回个人项目</a>
+      <a href="#family" @click.prevent="jump('family')">浏览友链<svg><use href="#down"/></svg></a>
+    </div>
+    <div class="hobby-inner">
+      <div class="hobby-intro">
+        <h2 id="hobby-title"><ink-heading label="个人爱好"></ink-heading><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M29 2Q33 25 53 29Q34 32 29 56Q26 34 5 29Q25 26 29 2M53 41Q54 50 62 52Q54 54 53 62Q51 54 44 52Q51 50 53 41"/></svg></h2>
+        <div class="hobby-choices" role="group" aria-label="切换爱好">
+          <button v-for="(item,i) in hobbies" :key="item.title" :aria-pressed="i===hobbyIndex" @click="hobbyIndex=i" aria-controls="hobby-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="item.icon"/></svg>{{item.title}}</button>
+        </div>
+      </div>
+      <div class="hobby-art" aria-hidden="true">
+        <div class="hobby-record" :class="{spins:playing}"><i></i></div>
+        <transition name="jacket"><div class="hobby-sleeve" :key="hobbyIndex">
+          <img :src="hobby.cover" alt=""><div class="hobby-label"><small>海岸 &nbsp; / &nbsp; 0{{hobbyIndex+1}}</small>{{hobby.name}}</div>
+        </div></transition>
+        <svg viewBox="0 0 130 62"><path d="M4 41q17 -35 37 0t37 0t40 -4M62 20l7 -17M82 24l14 -11M44 22l-5 -14"/></svg>
+      </div>
+      <div id="hobby-story" aria-live="polite">
+        <transition name="hobby-note" mode="out-in"><div :key="hobbyIndex">
+          <h3>{{hobby.heading}}</h3><p>{{hobby.text}}</p>
+          <button v-if="!hobby.target" class="hobby-link" data-play @click="toggle"><svg><use :href="playing?'#pause':'#play'"/></svg>{{playing?'暂停音乐':'一起听歌'}}</button>
+          <a v-else class="hobby-link" :href="'#'+hobby.target" @click.prevent="jump(hobby.target)">{{hobby.action}}<svg><use href="#down"/></svg></a>
+        </div></transition>
+      </div>
+    </div>
+  </section>
+  <section ref="familySection" id="family" tabindex="-1" aria-labelledby="family-heading">
+    <div v-for="layer in weather.layers" :key="layer.id" class="family-coast" aria-hidden="true"
+         :class="{'coast-enter':layer.id!==weather.layers[0].id}" :style="layer.background">
+      <coast-air :layer="layer" :night="night" :reactive-art="reactiveArt"></coast-air>
+    </div>
+    <starry-sky :active="starry"></starry-sky>
+    <div class="beacon" :class="{still:!reactiveArt}" aria-hidden="true"><i></i></div>
+    <div v-if="beam" class="lens-pass" aria-hidden="true" @animationend.self="beam=false"><i></i><b></b></div>
+    <a href="#profile" @click.prevent="jump('profile')" class="family-return"><svg aria-hidden="true"><use href="#down"/></svg>返回个人介绍</a>
+    <div class="family-body">
+      <h2 id="family-heading"><ink-heading label="友链"></ink-heading></h2>
+      <article class="profile-card" aria-labelledby="friend-name" :class="{arrived:activeSection==='family'}"
+               @pointermove="cardTilt" @pointerleave="resetCard" @pointercancel="resetCard">
+        <div class="pc-body">
+          <div class="pc-tile">
+            <div class="pc-foil" aria-hidden="true"></div>
+            <img class="pc-photo" src="assets/sail.svg" alt="海上的帆船" width="558" height="558" draggable="false">
+            <div class="pc-info">
+              <h3 id="friend-name">帆影</h3>
+              <p>海上风景集</p>
+            </div>
+          </div>
+          <div class="pc-footer">
+            <img src="assets/sail.svg" alt="" width="38" height="38" draggable="false">
+            <div class="pc-meta"><strong>示例站点</strong><span>站内预览</span></div>
+            <a class="pc-visit" href="#projects" @click.prevent="jump('projects')">浏览画廊<svg aria-hidden="true"><use href="#outward"/></svg></a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+  </main>
+  <div role="group" aria-label="昼夜模式" class="theme-picker" :class="{'is-compact':!playerOpen}">
+    <button v-for="(label,id) in modes" :key="id" type="button" :aria-pressed="(preview?'night':mode)===id" @click="choose(id)" :title="id==='auto'?'跟随北京时间':label+'模式'">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path v-if="id==='night'" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/><g v-else><circle cx="12" cy="12" :r="id==='auto'?9:4"/><path :d="id==='auto'?'M12 6v6l4 2':'M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'"/></g></svg>{{label}}
+    </button>
+  </div>
+  <aside class="dock" aria-label="音乐播放器" @keydown.esc="closePlayer">
+    <audio ref="audio" src="assets/tide.wav" preload="metadata" loop @timeupdate="sync" @loadedmetadata="sync" @volumechange="syncVolume" @playing="onPlay" @pause="playing=false" @error="musicMessage='未能加载音乐'"></audio>
+    <transition name="disc"><button v-show="!playerOpen" ref="playerTrigger" class="mini" @click="openPlayer" aria-label="展开音乐播放器" aria-controls="music-controls" aria-expanded="false"><span class="record" :class="{spinning:playing}"></span></button></transition>
+    <transition name="player"><div v-show="playerOpen" id="music-controls">
+      <div class="track">
+        <button class="record" :class="{spinning:playing}" data-play @click="toggle" :aria-label="playing?'暂停歌曲':'播放歌曲'"></button>
+        <div class="song"><strong>潮汐小调</strong><small>{{musicMessage || '合成轻音乐'}}</small></div>
+        <canvas ref="bars" class="bars" aria-hidden="true"></canvas>
+        <button class="control" data-play @click="toggle" :aria-label="playing?'暂停背景音乐':'播放背景音乐'"><transition name="flip" mode="out-in"><svg :key="playing"><use :href="playing?'#pause':'#play'"/></svg></transition></button>
+        <button ref="playerClose" @click="closePlayer" class="close" aria-label="收起音乐播放器" aria-controls="music-controls" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <div class="timeline">
+        <time>{{formatTime(position)}}</time><input aria-label="播放进度" type="range" min="0" :max="duration" step="0.1" :value="position" @input="seek" :style="{'--fill':(duration?position/duration*100:0)+'%'}"><time>{{formatTime(duration)}}</time>
+        <button @click="toggleMuted" :aria-label="muted || !volume?'取消静音':'静音'"><transition name="flip" mode="out-in"><svg :key="muted || !volume"><use :href="muted || !volume?'#silent':'#sound'"/></svg></transition></button>
+        <input class="volume" aria-label="音量" type="range" min="0" max="100" :value="muted?0:volume" @input="setVolume" :style="{'--fill':(muted?0:volume)+'%'}">
+      </div>
+    </div></transition>
+  </aside>
+</div>
+</div>
+</body>
+</html>
